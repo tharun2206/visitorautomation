@@ -1,0 +1,216 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_microsoftforms": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedmicrosoftforms_b8c96"
+        },
+        "api": {
+          "name": "shared_microsoftforms"
+        }
+      },
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedcommondataserviceforapps_54c8d"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "When_a_new_response_is_submitted": {
+          "splitOn": "@triggerOutputs()?['body/value']",
+          "metadata": {
+            "operationMetadataId": "24bfc1c0-3770-4d95-a187-27c6fa6af586"
+          },
+          "type": "OpenApiConnectionWebhook",
+          "inputs": {
+            "parameters": {
+              "form_id": "GR7lCsgHS067bWSO5YQQ9FQ5a_SbQB9IvM7unF0M3mlUQUlKRlBJM0Q3NzBXMUMyRVVWREs2NjdOMS4u"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_microsoftforms",
+              "operationId": "CreateFormWebhook",
+              "connectionName": "shared_microsoftforms"
+            }
+          }
+        }
+      },
+      "actions": {
+        "Get_response_details": {
+          "runAfter": {},
+          "metadata": {
+            "operationMetadataId": "069388fe-f2ec-4616-8ac1-44469320c2fa"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "form_id": "GR7lCsgHS067bWSO5YQQ9FQ5a_SbQB9IvM7unF0M3mlUQUlKRlBJM0Q3NzBXMUMyRVVWREs2NjdOMS4u",
+              "response_id": "@triggerOutputs()?['body/resourceData/responseId']"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_microsoftforms",
+              "operationId": "GetFormResponseById",
+              "connectionName": "shared_microsoftforms"
+            }
+          }
+        },
+        "Condition": {
+          "actions": {
+            "Condition_2": {
+              "actions": {
+                "Update_a_row": {
+                  "metadata": {
+                    "operationMetadataId": "421c8d8b-a5b0-4880-9184-500c7b48f205"
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "entityName": "vstr_visitors",
+                      "recordId": "@outputs('Get_a_row_by_ID')?['body/vstr_visitorid']",
+                      "item/vstr_hostdecision": 444750001,
+                      "item/vstr_status": 444750003,
+                      "item/vstr_hostcomments": "@outputs('Get_response_details')?['body/r01d3fc157ec04381a5588da6f969a9a5']"
+                    },
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "operationId": "UpdateOnlyRecord",
+                      "connectionName": "shared_commondataserviceforapps"
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Update_a_row_2": {
+                    "metadata": {
+                      "operationMetadataId": "4b306537-bfe1-465f-b071-b949beba97fd"
+                    },
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "parameters": {
+                        "entityName": "vstr_visitors",
+                        "recordId": "@outputs('Get_a_row_by_ID')?['body/vstr_visitorid']",
+                        "item/vstr_hostdecision": 444750002,
+                        "item/vstr_status": 444750003
+                      },
+                      "host": {
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                        "operationId": "UpdateOnlyRecord",
+                        "connectionName": "shared_commondataserviceforapps"
+                      }
+                    }
+                  },
+                  "Update_a_row_1": {
+                    "runAfter": {
+                      "Delay": [
+                        "Succeeded"
+                      ]
+                    },
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "parameters": {
+                        "entityName": "vstr_visitors",
+                        "recordId": "@outputs('Update_a_row_2')?['body/vstr_visitorid']",
+                        "item/vstr_status": 444750005
+                      },
+                      "host": {
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                        "operationId": "UpdateOnlyRecord",
+                        "connectionName": "shared_commondataserviceforapps"
+                      }
+                    }
+                  },
+                  "Delay": {
+                    "runAfter": {
+                      "Update_a_row_2": [
+                        "Succeeded"
+                      ]
+                    },
+                    "type": "Wait",
+                    "inputs": {
+                      "interval": {
+                        "count": 1,
+                        "unit": "Minute"
+                      }
+                    }
+                  }
+                }
+              },
+              "expression": {
+                "equals": [
+                  "@outputs('Get_response_details')?['body/r5456b999426f44f486270e7bb535c6fb']",
+                  "Accepted"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "32f6f3ce-c6f2-4acb-afc4-ca4416f8b13e"
+              },
+              "type": "If"
+            }
+          },
+          "runAfter": {
+            "Get_a_row_by_ID": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {}
+          },
+          "expression": {
+            "not": {
+              "equals": [
+                "@outputs('Get_a_row_by_ID')?['body/vstr_visitorid']",
+                ""
+              ]
+            }
+          },
+          "metadata": {
+            "operationMetadataId": "b072932b-1866-4398-820a-90deb5f46976"
+          },
+          "type": "If"
+        },
+        "Get_a_row_by_ID": {
+          "runAfter": {
+            "Get_response_details": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "e859da78-39b5-4228-96ba-63a13925131f"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "entityName": "vstr_visitors",
+              "recordId": "@outputs('Get_response_details')?['body/rc8ab53ea59d64b69be3611a99e095198']"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "operationId": "GetItem",
+              "connectionName": "shared_commondataserviceforapps"
+            }
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

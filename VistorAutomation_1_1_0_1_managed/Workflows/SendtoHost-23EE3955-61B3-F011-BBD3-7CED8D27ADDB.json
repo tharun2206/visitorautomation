@@ -1,0 +1,167 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps-1": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedcommondataserviceforapps_54c8d"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_gmail-1": {
+        "runtimeSource": "invoker",
+        "connection": {
+          "connectionReferenceLogicalName": "vstr_sharedgmail_ba4db"
+        },
+        "api": {
+          "name": "shared_gmail"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "splitOn": "@triggerBody()['rows']",
+          "metadata": {
+            "operationMetadataId": "574eaa1e-13bd-4cd6-8b11-a149409574a0"
+          },
+          "type": "Request",
+          "kind": "ApiConnection",
+          "inputs": {
+            "operationId": "RecordSelected",
+            "parameters": {
+              "entityName": "vstr_visitors"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "entity": {
+                        "properties": {
+                          "vstr_visitorid": {
+                            "title": "Visitor",
+                            "type": "string",
+                            "format": "guid"
+                          }
+                        },
+                        "type": "object",
+                        "required": []
+                      }
+                    }
+                  }
+                }
+              },
+              "required": [
+                "rows"
+              ]
+            },
+            "host": {
+              "connection": {
+                "name": "@parameters('$connections')['shared_commondataserviceforapps-1']['connectionId']"
+              }
+            }
+          }
+        }
+      },
+      "actions": {
+        "Get_a_row_by_ID": {
+          "runAfter": {},
+          "metadata": {
+            "operationMetadataId": "720b45b3-351c-4259-a3a7-4a30f7277e9d"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "entityName": "vstr_visitors",
+              "recordId": "@triggerBody()?['entity']?['vstr_visitorid']"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "operationId": "GetItem",
+              "connectionName": "shared_commondataserviceforapps-1"
+            }
+          }
+        },
+        "Condition": {
+          "actions": {
+            "Send_email_(V2)": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "emailMessage/To": "@outputs('Get_a_row_by_ID')?['body/vstr_hostworkemailentered']",
+                  "emailMessage/Subject": "please confirm visitor@{outputs('Get_a_row_by_ID')?['body/vstr_visitorname']} on@{outputs('Get_a_row_by_ID')?['body/vstr_visitdate']}",
+                  "emailMessage/Body": "<p class=\"editor-paragraph\">Hello from security team...</p><br><p class=\"editor-paragraph\">to @{outputs('Get_a_row_by_ID')?['body/vstr_hostnameentered']}, consider your visitor @{outputs('Get_a_row_by_ID')?['body/vstr_visitorname']}'s request by filling this form</p><br><p class=\"editor-paragraph\">visitor id: @{outputs('Get_a_row_by_ID')?['body/vstr_visitorid']}</p><p class=\"editor-paragraph\"><a href=\"https://forms.office.com/e/q1h35byLjg\" class=\"editor-link\">https://forms.office.com/e/q1h35byLjg</a></p><br>"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_gmail",
+                  "operationId": "SendEmailV2",
+                  "connectionName": "shared_gmail-1"
+                }
+              }
+            },
+            "Update_a_row": {
+              "runAfter": {
+                "Send_email_(V2)": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "entityName": "vstr_visitors",
+                  "recordId": "@outputs('Get_a_row_by_ID')?['body/vstr_visitorid']",
+                  "item/vstr_hostdecision": 444750000,
+                  "item/vstr_status": 444750002
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "operationId": "UpdateOnlyRecord",
+                  "connectionName": "shared_commondataserviceforapps-1"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Get_a_row_by_ID": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {}
+          },
+          "expression": {
+            "and": [
+              {
+                "equals": [
+                  "@outputs('Get_a_row_by_ID')?['body/vstr_status']",
+                  444750001
+                ]
+              }
+            ]
+          },
+          "type": "If"
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

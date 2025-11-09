@@ -1,0 +1,208 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_microsoftforms-1": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedmicrosoftforms_b8c96"
+        },
+        "api": {
+          "name": "shared_microsoftforms"
+        }
+      },
+      "shared_commondataserviceforapps-1": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedcommondataserviceforapps_54c8d"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "When_a_new_response_is_submitted": {
+          "splitOn": "@triggerOutputs()?['body/value']",
+          "metadata": {
+            "operationMetadataId": "7dc6f8c1-0d39-420f-ac3b-c0968368e710"
+          },
+          "type": "OpenApiConnectionWebhook",
+          "inputs": {
+            "parameters": {
+              "form_id": "GR7lCsgHS067bWSO5YQQ9FQ5a_SbQB9IvM7unF0M3mlURERNUUZHQjZFTEdLTlIzQ1dURkZMNFUwMi4u"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_microsoftforms",
+              "operationId": "CreateFormWebhook",
+              "connectionName": "shared_microsoftforms-1"
+            }
+          }
+        }
+      },
+      "actions": {
+        "Get_response_details": {
+          "runAfter": {},
+          "metadata": {
+            "operationMetadataId": "ba2f198c-20a3-41eb-b59b-d6aaaf8e4d16"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "form_id": "GR7lCsgHS067bWSO5YQQ9FQ5a_SbQB9IvM7unF0M3mlURERNUUZHQjZFTEdLTlIzQ1dURkZMNFUwMi4u",
+              "response_id": "@triggerOutputs()?['body/resourceData/responseId']"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_microsoftforms",
+              "operationId": "GetFormResponseById",
+              "connectionName": "shared_microsoftforms-1"
+            }
+          }
+        },
+        "Initialize_variable": {
+          "runAfter": {
+            "Get_response_details": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "33dfb4ca-3a24-458a-a919-9f59a8f344a1"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varHostEmailEntered",
+                "type": "string",
+                "value": "@{toLower(trim(outputs('Get_response_details')?['body/rd1f075a075bc47328f5c013d81eadddd']))}"
+              }
+            ]
+          }
+        },
+        "List_rows": {
+          "runAfter": {
+            "Initialize_variable": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "c37f96a5-47ef-4f58-8333-bb308bc527a5"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "entityName": "vstr_hosts"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "operationId": "ListRecords",
+              "connectionName": "shared_commondataserviceforapps-1"
+            }
+          }
+        },
+        "Filter_array": {
+          "runAfter": {
+            "List_rows": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "3a7e9c2c-f7da-4c5e-8226-a4423a380fb0"
+          },
+          "type": "Query",
+          "inputs": {
+            "from": "@outputs('List_rows')?['body/value']",
+            "where": "@equals(toLower(trim(item()?['vstr_workemail'])), variables('varHostEmailEntered'))"
+          }
+        },
+        "Condition": {
+          "actions": {
+            "Add_a_new_row": {
+              "metadata": {
+                "operationMetadataId": "a57d01d3-8d4f-47ea-97c8-205dd5069cb9"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "entityName": "vstr_visitors",
+                  "x-ms-odata-metadata-full": false,
+                  "item/vstr_hostdecision": 444750000,
+                  "item/vstr_hostnameentered": "@outputs('Get_response_details')?['body/r6ef9ef04368d47e4888ea77bedd0afe2']",
+                  "item/vstr_hostworkemailentered": "@outputs('Get_response_details')?['body/rd1f075a075bc47328f5c013d81eadddd']",
+                  "item/vstr_purpose": "@outputs('Get_response_details')?['body/rc0fe6de27c4e4c13aec4534ee5e839c8']",
+                  "item/vstr_status": 444750001,
+                  "item/vstr_visitdate": "@outputs('Get_response_details')?['body/rfe183fb1fd0b46bcb7eb79c3b8d98fbd']",
+                  "item/vstr_visitoremail": "@outputs('Get_response_details')?['body/r8381ef316c834a689a456f55a4b9d5d3']",
+                  "item/vstr_visitorname": "@outputs('Get_response_details')?['body/r55e45ab699e242e093de6ee247264576']"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "operationId": "CreateRecord",
+                  "connectionName": "shared_commondataserviceforapps-1"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Filter_array": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {
+              "Add_a_new_row_2": {
+                "metadata": {
+                  "operationMetadataId": "fc005bd3-b0ea-46fc-bd86-199eb4c2be82"
+                },
+                "type": "OpenApiConnection",
+                "inputs": {
+                  "parameters": {
+                    "entityName": "vstr_visitors",
+                    "x-ms-odata-metadata-full": false,
+                    "item/vstr_hostdecision": 444750000,
+                    "item/vstr_hostnameentered": "@outputs('Get_response_details')?['body/r6ef9ef04368d47e4888ea77bedd0afe2']",
+                    "item/vstr_hostworkemailentered": "@outputs('Get_response_details')?['body/rd1f075a075bc47328f5c013d81eadddd']",
+                    "item/vstr_purpose": "@outputs('Get_response_details')?['body/rc0fe6de27c4e4c13aec4534ee5e839c8']",
+                    "item/vstr_status": 444750000,
+                    "item/vstr_visitdate": "@outputs('Get_response_details')?['body/rfe183fb1fd0b46bcb7eb79c3b8d98fbd']",
+                    "item/vstr_visitoremail": "@outputs('Get_response_details')?['body/r8381ef316c834a689a456f55a4b9d5d3']",
+                    "item/vstr_visitorname": "@outputs('Get_response_details')?['body/r55e45ab699e242e093de6ee247264576']"
+                  },
+                  "host": {
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                    "operationId": "CreateRecord",
+                    "connectionName": "shared_commondataserviceforapps-1"
+                  }
+                }
+              }
+            }
+          },
+          "expression": {
+            "greater": [
+              "@length(body('Filter_array'))",
+              0
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "562f6509-ac04-4c52-bd8c-fb19e5a1b2c1"
+          },
+          "type": "If"
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}
